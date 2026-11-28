@@ -24,6 +24,7 @@ const DRY_RUN  = process.env.DRY_RUN === '1' || process.env.DRY_RUN === 'true'
 const ASSETS = {
   GOLD: { rwa_id: 1,   preferToken: 'PAXG',  clAddress: '0x1F954Dc24a49708C26E0C1777f16750B5C6d5a2c' },
   NVDA: { rwa_id: 2,   preferToken: 'NVDAB', clAddress: '0x4881A4418b5F2460B21d6F08CD5aA0678a7f262F' },
+  AAPL: { rwa_id: 3,   preferToken: 'AAPLB', clAddress: '0x8d0CC5f38f9E802475f2CFf4F9fc7000C2E1557c' },
   TSLA: { rwa_id: 14,  preferToken: 'TSLAB', clAddress: '0x3609baAa0a9b1f0FE4d6CC01884585d0e191C3E3' },
   SPY:  { rwa_id: 86,  preferToken: 'SPYB',  clAddress: '0x46306F3795342117721D8DEd50fbcF6DF2b3cc10' },
   QQQ:  { rwa_id: 118, preferToken: 'QQQB',  clAddress: null }, // no Arbitrum feed

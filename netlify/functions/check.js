@@ -2,7 +2,7 @@
 import { computeTokenMedian } from '../../lib/median.js';
 import { THRESHOLDS, DEFAULT_THRESHOLDS } from '../../lib/thresholds.js';
 
-const ASSETS = ['SPY', 'NVDA', 'TSLA', 'GOLD', 'QQQ'];
+const ASSETS = ['SPY', 'NVDA', 'AAPL', 'TSLA', 'GOLD', 'QQQ'];
 const NO_FEED = new Set(['QQQ']);
 const STALE_THRESHOLD_MIN = 35;
 const enc = encodeURIComponent;

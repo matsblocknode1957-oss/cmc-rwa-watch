@@ -12,15 +12,15 @@
     "/check": {
       "get": {
         "summary": "Oracle health check for one or all assets",
-        "description": "Returns a verdict (OK / CAUTION / DO_NOT_TRUST / NO_ORACLE / UNKNOWN) for the requested asset, or for all five assets if no asset is specified.",
+        "description": "Returns a verdict (OK / CAUTION / DO_NOT_TRUST / NO_ORACLE / UNKNOWN) for the requested asset, or for all six assets if no asset is specified.",
         "operationId": "checkOracle",
         "parameters": [
           {
             "name": "asset",
             "in": "query",
             "required": false,
-            "description": "Ticker symbol. One of: SPY, NVDA, TSLA, GOLD, QQQ. Omit for all five.",
-            "schema": { "type": "string", "enum": ["SPY", "NVDA", "TSLA", "GOLD", "QQQ"] },
+            "description": "Ticker symbol. One of: SPY, NVDA, AAPL, TSLA, GOLD, QQQ. Omit for all six.",
+            "schema": { "type": "string", "enum": ["SPY", "NVDA", "AAPL", "TSLA", "GOLD", "QQQ"] },
             "example": "NVDA"
           }
         ],
@@ -86,7 +86,7 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "error": { "type": "string", "example": "Unknown asset \"XYZ\". Valid assets: SPY, NVDA, TSLA, GOLD, QQQ." }
+                    "error": { "type": "string", "example": "Unknown asset \"XYZ\". Valid assets: SPY, NVDA, AAPL, TSLA, GOLD, QQQ." }
                   }
                 }
               }

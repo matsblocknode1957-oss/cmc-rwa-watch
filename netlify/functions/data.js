@@ -48,7 +48,7 @@ function buildSeriesFromRows(rows) {
     });
 }
 
-const ASSETS = ['SPY', 'NVDA', 'TSLA', 'GOLD', 'QQQ'];
+const ASSETS = ['SPY', 'NVDA', 'AAPL', 'TSLA', 'GOLD', 'QQQ'];
 const enc = encodeURIComponent;
 
 export const handler = async () => {

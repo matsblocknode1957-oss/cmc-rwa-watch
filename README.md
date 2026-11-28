@@ -77,6 +77,7 @@ Railway cron (every 15 min)
 |-------|------------|------------------------|
 | GOLD  | 1   | `0x1F954Dc24a49708C26E0C1777f16750B5C6d5a2c` |
 | NVDA  | 2   | `0x4881A4418b5F2460B21d6F08CD5aA0678a7f262F` |
+| AAPL  | 3   | `0x8d0CC5f38f9E802475f2CFf4F9fc7000C2E1557c` |
 | TSLA  | 14  | `0x3609baAa0a9b1f0FE4d6CC01884585d0e191C3E3` |
 | SPY   | 86  | `0x46306F3795342117721D8DEd50fbcF6DF2b3cc10` |
 | QQQ   | 118 | — no Arbitrum feed |
