@@ -3,6 +3,7 @@
 
 import { computeTokenMedian } from './lib/median.js';
 import { THRESHOLDS, DEFAULT_THRESHOLDS } from './lib/thresholds.js';
+import { sendTelegram, formatAlertMessage } from './lib/telegram.js';
 
 export const TROY_OZ_PER_GRAM = 31.1035;
 
@@ -80,12 +81,16 @@ export function computeStaleIds(allRows, beforeTimestamp) {
 
 // Core alert computation — pure, no DB calls.
 //
-// openAlerts: Map<string, boolean>  key='ASSET:divergence' or 'stale:CRYPTOID'
-//   true = alert currently open, false/absent = closed.
+// openAlerts: Map<string, { isOpen: boolean, openedAt: string|null }>
+//   key = 'ASSET:divergence' or 'stale:CRYPTOID'
 //   Mutated in place to reflect state after this poll.
 //
+// collectedAt: ISO timestamp of this poll (optional — omit in backtest).
+//   Used to record when an alert opened, so duration can be computed on close.
+//
 // Returns array of alert event objects ready for rwa_alerts insertion.
-export function computeAlerts({ currentRows, prevRows, clData, openAlerts, marketOpenMap }) {
+// Close events carry a private _openedAt field (stripped before DB insert).
+export function computeAlerts({ currentRows, prevRows, clData, openAlerts, marketOpenMap, collectedAt = null }) {
   const events = [];
 
   // ── Divergence alerts ───────────────────────────────────────────────────────
@@ -103,7 +108,8 @@ export function computeAlerts({ currentRows, prevRows, clData, openAlerts, marke
     if (!curr) continue;
 
     const alertKey    = `${asset}:divergence`;
-    const isAlertOpen = openAlerts.get(alertKey) === true;
+    const alertState  = openAlerts.get(alertKey);
+    const isAlertOpen = alertState?.isOpen === true;
 
     if (!isAlertOpen) {
       if (Math.abs(curr.gap) >= openThresh) {
@@ -118,7 +124,7 @@ export function computeAlerts({ currentRows, prevRows, clData, openAlerts, marke
             chainlink_updated_at: cl.updatedAt ?? null,
             gap_pct: curr.gap, tokens_used: curr.tokensUsed, crypto_id: null, note: null,
           });
-          openAlerts.set(alertKey, true);
+          openAlerts.set(alertKey, { isOpen: true, openedAt: collectedAt });
         }
       }
     } else {
@@ -128,8 +134,9 @@ export function computeAlerts({ currentRows, prevRows, clData, openAlerts, marke
           token_median: curr.tokenMedian, chainlink_price: cl.price,
           chainlink_updated_at: cl.updatedAt ?? null,
           gap_pct: curr.gap, tokens_used: curr.tokensUsed, crypto_id: null, note: null,
+          _openedAt: alertState?.openedAt ?? null,  // stripped before DB insert
         });
-        openAlerts.set(alertKey, false);
+        openAlerts.set(alertKey, { isOpen: false, openedAt: null });
       }
     }
   }
@@ -146,20 +153,20 @@ export function computeAlerts({ currentRows, prevRows, clData, openAlerts, marke
   // Open for newly stale tokens
   for (const [cryptoId, row] of staleNow) {
     const alertKey = `stale:${cryptoId}`;
-    if (openAlerts.get(alertKey) !== true) {
+    if (openAlerts.get(alertKey)?.isOpen !== true) {
       events.push({
         asset: row.asset, alert_type: 'stale', event: 'open', market_state: null,
         token_median: null, chainlink_price: null, chainlink_updated_at: null,
         gap_pct: null, tokens_used: null, crypto_id: cryptoId,
         note: `${row.token_symbol ?? row.asset} price stale`,
       });
-      openAlerts.set(alertKey, true);
+      openAlerts.set(alertKey, { isOpen: true, openedAt: collectedAt });
     }
   }
 
   // Close for tokens no longer stale (must still appear in current poll)
-  for (const [key, isOpen] of openAlerts) {
-    if (!key.startsWith('stale:') || !isOpen) continue;
+  for (const [key, state] of openAlerts) {
+    if (!key.startsWith('stale:') || !state?.isOpen) continue;
     const cryptoId = Number(key.split(':')[1]);
     if (staleNow.has(cryptoId)) continue;
     const row = currentRows.find(r => Number(r.crypto_id) === cryptoId);
@@ -170,7 +177,7 @@ export function computeAlerts({ currentRows, prevRows, clData, openAlerts, marke
       gap_pct: null, tokens_used: null, crypto_id: cryptoId,
       note: `${row.token_symbol ?? row.asset} price no longer stale`,
     });
-    openAlerts.set(key, false);
+    openAlerts.set(key, { isOpen: false, openedAt: null });
   }
 
   return events;
@@ -178,7 +185,7 @@ export function computeAlerts({ currentRows, prevRows, clData, openAlerts, marke
 
 // ── DB helpers ──────────────────────────────────────────────────────────────
 
-// Returns Map<string, boolean> of currently-open alerts from rwa_alerts.
+// Returns Map<string, { isOpen: boolean, openedAt: string|null }> from rwa_alerts.
 // Returns empty Map if the table doesn't exist yet.
 export async function loadOpenAlerts(supabase) {
   const openAlerts = new Map();
@@ -205,7 +212,11 @@ export async function loadOpenAlerts(supabase) {
         : `${row.asset}:${row.alert_type}`;
       if (!seen.has(key)) {
         seen.add(key);
-        openAlerts.set(key, row.event === 'open');
+        // most-recent row per key (descending order): isOpen if it's an 'open' event
+        openAlerts.set(key, {
+          isOpen:   row.event === 'open',
+          openedAt: row.event === 'open' ? row.created_at : null,
+        });
       }
     }
   } catch (e) {
@@ -238,20 +249,38 @@ export async function loadPrevPollRows(supabase, currentCollectedAt) {
   }
 }
 
-// Insert alert events into rwa_alerts, or print them if dryRun.
-// Silently skips with a warning if the table doesn't exist yet.
-export async function insertAlerts(supabase, events, dryRun) {
+// Insert alert events into rwa_alerts, then notify via Telegram.
+// _openedAt and any other _-prefixed fields are stripped before the DB insert.
+// A Telegram failure never propagates — sendTelegram never throws.
+export async function insertAlerts(supabase, events, dryRun, collectedAt) {
   if (!events.length) return;
+
+  // Strip private fields (prefixed with _) before DB insert
+  const dbEvents = events.map(ev => {
+    const clean = {};
+    for (const [k, v] of Object.entries(ev)) {
+      if (!k.startsWith('_')) clean[k] = v;
+    }
+    return clean;
+  });
+
   if (dryRun || !supabase) {
     console.log(`\n[DRY RUN] Would raise ${events.length} alert(s):`);
     for (const e of events) {
       const gapStr = e.gap_pct != null ? ` gap=${e.gap_pct.toFixed(2)}%` : '';
       console.log(`  [${e.event.toUpperCase()}] ${e.asset} ${e.alert_type}${gapStr} market=${e.market_state ?? 'n/a'}`);
     }
+    // Show what Telegram would send (sendTelegram prints in DRY_RUN mode)
+    for (const ev of events) {
+      if (ev.alert_type !== 'divergence') continue;
+      const msg = formatAlertMessage({ ...ev, _collectedAt: collectedAt });
+      if (msg) await sendTelegram(msg);
+    }
     return;
   }
+
   try {
-    const { error } = await supabase.from('rwa_alerts').insert(events);
+    const { error } = await supabase.from('rwa_alerts').insert(dbEvents);
     if (error) {
       const msg = error.message ?? '';
       if (msg.includes('rwa_alerts') || msg.includes('does not exist') || msg.includes('relation')) {
@@ -265,6 +294,12 @@ export async function insertAlerts(supabase, events, dryRun) {
     for (const e of events) {
       const gapStr = e.gap_pct != null ? ` gap=${e.gap_pct.toFixed(2)}%` : '';
       console.log(`  [${e.event.toUpperCase()}] ${e.asset} ${e.alert_type}${gapStr} market=${e.market_state ?? 'n/a'}`);
+    }
+    // Notify via Telegram — runs after the DB write, never throws
+    for (const ev of events) {
+      if (ev.alert_type !== 'divergence') continue;
+      const msg = formatAlertMessage({ ...ev, _collectedAt: collectedAt });
+      if (msg) await sendTelegram(msg);
     }
   } catch (e) {
     console.warn(`\nWarning: alert insert error: ${e.message}`);
@@ -285,11 +320,11 @@ export async function processAlerts({ rows, clData, supabase, dryRun, collectedA
   const openAlerts = await loadOpenAlerts(supabase);
   const prevRows   = await loadPrevPollRows(supabase, collectedAt);
 
-  const events = computeAlerts({ currentRows: rows, prevRows, clData, openAlerts, marketOpenMap });
+  const events = computeAlerts({ currentRows: rows, prevRows, clData, openAlerts, marketOpenMap, collectedAt });
 
   if (!events.length) {
     console.log('\nAlerts: none to raise or close.');
     return;
   }
-  await insertAlerts(supabase, events, dryRun);
+  await insertAlerts(supabase, events, dryRun, collectedAt);
 }
