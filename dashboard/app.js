@@ -507,11 +507,6 @@
     document.getElementById('last-updated').textContent =
       `Last updated: ${fmtUTC(data.meta.lastPoll)} · ${(data.meta.total ?? '?').toLocaleString()} total rows`;
 
-    const liveCountEl = document.getElementById('live-alert-count');
-    if (liveCountEl && data.live_open_count != null) {
-      liveCountEl.textContent = `Live alerts since 23 Nov: ${data.live_open_count}`;
-    }
-
     // Scorecard
     renderScorecard(data);
 

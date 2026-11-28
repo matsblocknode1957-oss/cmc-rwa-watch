@@ -31,7 +31,7 @@ At 07:47 UTC, with the US market shut, tokenised NVDA was trading 3.97% below a 
 
 ### Caught a third time — 27 Nov, NVDA (after Thanksgiving)
 
-At 02:46 UTC, after the US market had been shut all Thursday for Thanksgiving, tokenised NVDA was trading 3.15% above a Chainlink price that had not updated for 355 minutes. This time the oracle was the one that was too low. The alert closed itself at 13:18 UTC, before the open, once the oracle's pre-market update brought the gap down to 1.19%.
+At 02:46 UTC, after the US market had been shut all Thursday for Thanksgiving, tokenised NVDA was trading 3.15% above a Chainlink price that had not updated for 355 minutes. This time the oracle was the one that was too low. The alert closed itself at 13:18 UTC, before the open, once the oracle's pre-market update brought the gap down to 1.20%.
 
 ### 23 Nov — NVDA: tokens moved first, the oracle caught up at the bell
 
