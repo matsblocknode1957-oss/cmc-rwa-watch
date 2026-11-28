@@ -14,6 +14,10 @@
       <p class="subtitle">Tokenised stocks and gold vs their Chainlink oracle, every 15 minutes.<br>Data: CoinMarketCap RWA API + Chainlink on Arbitrum.</p>
       <p class="last-updated" id="last-updated">Loading…</p>
       <p class="live-alert-count" id="live-alert-count"></p>
+      <div class="scorecard-row">
+        <p class="scorecard" id="scorecard"></p>
+        <a class="tg-btn" href="https://t.me/rwawatch_alerts" target="_blank" rel="noopener">Join live alerts on Telegram</a>
+      </div>
     </div>
   </header>
 
@@ -33,9 +37,9 @@
     <p class="weekend-vol-stat" id="weekend-vol-stat">Loading…</p>
 
     <section class="section casestudy-section" id="live-cs-section">
-      <h2>Caught live: 24 Nov, NVDA <span class="badge badge-live-alert">LIVE ALERT</span></h2>
-      <p class="casestudy-text" id="live-cs-text">Loading…</p>
-      <p class="chart-subtitle">24 Nov 2026 · Alert window + 1 hour either side</p>
+      <h2>Caught live <span class="badge badge-live-alert">LIVE ALERTS</span></h2>
+      <div id="live-cases-list"></div>
+      <p class="chart-subtitle" style="margin-top:1.5rem">24 Nov 2026 · Alert window + 1 hour either side</p>
       <div class="chart-wrap chart-wrap--cs">
         <canvas id="cs-live-chart"></canvas>
       </div>
@@ -133,13 +137,15 @@
               <th>Gap %</th>
               <th>CL age</th>
               <th>Source</th>
+              <th>Who was right</th>
             </tr>
           </thead>
           <tbody id="alerts-body">
-            <tr><td colspan="8" class="loading-cell">Loading…</td></tr>
+            <tr><td colspan="9" class="loading-cell">Loading…</td></tr>
           </tbody>
         </table>
       </div>
+      <p class="alerts-wwr-note">Who was right = which side moved when the gap closed.</p>
     </section>
 
     <section class="section">
@@ -157,6 +163,8 @@
       <a href="https://x.com/hashtag/BuildwithCMC" target="_blank" rel="noopener">#BuildwithCMC</a>
       &middot; Not financial advice &middot;
       <a href="https://github.com/matsblocknode1957-oss/cmc-rwa-watch" target="_blank" rel="noopener">GitHub</a>
+      &middot;
+      <a href="https://t.me/rwawatch_alerts" target="_blank" rel="noopener">Telegram alerts</a>
     </p>
   </footer>
 

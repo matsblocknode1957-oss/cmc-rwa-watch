@@ -445,6 +445,88 @@ tbody td {
   color: var(--muted);
 }
 
+/* ── Scorecard row ────────────────────────────────────────────────────────── */
+.scorecard-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.6rem;
+}
+
+.scorecard {
+  font-size: 0.8rem;
+  color: var(--muted);
+  line-height: 1.5;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.tg-btn {
+  display: inline-block;
+  flex-shrink: 0;
+  background: rgba(42,120,214,0.15);
+  border: 1px solid rgba(42,120,214,0.35);
+  color: var(--blue);
+  border-radius: 6px;
+  padding: 0.3rem 0.85rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+.tg-btn:hover { background: rgba(42,120,214,0.28); text-decoration: none; }
+
+/* ── Live cases list ──────────────────────────────────────────────────────── */
+.live-case-item {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.75rem;
+  padding: 0.55rem 0.85rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 0.82rem;
+  margin-bottom: 0.5rem;
+}
+.live-case-date  { color: var(--muted); white-space: nowrap; }
+.live-case-asset { font-weight: 700; color: var(--text); }
+.live-case-gap   { color: var(--orange); font-weight: 600; }
+.live-case-meta  { color: var(--muted); white-space: nowrap; }
+
+.live-case-wwr {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+/* ── Who was right badges ─────────────────────────────────────────────────── */
+.wwr-tokens { background: rgba(34,197,94,0.15);  color: var(--green); border: 1px solid rgba(34,197,94,0.3); }
+.wwr-oracle { background: rgba(217,119,6,0.15);  color: var(--amber); border: 1px solid rgba(217,119,6,0.3); }
+.wwr-middle { background: rgba(139,148,158,0.1); color: var(--muted); border: 1px solid var(--border); }
+
+.wwr-badge {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+/* ── Alert log additions ──────────────────────────────────────────────────── */
+.alerts-wwr-note {
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin-top: 0.5rem;
+  font-style: italic;
+}
+
 /* ── Footer ───────────────────────────────────────────────────────────────── */
 footer {
   border-top: 1px solid var(--border);

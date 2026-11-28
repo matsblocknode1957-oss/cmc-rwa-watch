@@ -4,6 +4,7 @@ Tokenised stocks and gold keep trading when their real markets are closed. The C
 
 **Live dashboard:** https://rwa-watch.netlify.app  
 **Oracle check API:** https://rwa-watch.netlify.app/api/check  
+**Live alerts on Telegram:** https://t.me/rwawatch_alerts  
 **Demo video:** https://youtu.be/ZanwKueQmp0  
 Built by [FintechCheck](https://pegcheck.uk) · [@PegCheckApp](https://x.com/PegCheckApp)  
 Track: Real World Assets · [#BuildwithCMC](https://x.com/hashtag/BuildwithCMC)
@@ -55,6 +56,8 @@ This covers a few closed-market periods, not years of data. The claim is not "to
 ## What's next: from warning to protection
 
 RWA Watch already tells you when not to trust the oracle. The next step is acting on it. Its verdict can feed StableGuard, our on-chain circuit breaker (already live on Arbitrum Sepolia, where it zeroes Morpho market caps during a stablecoin depeg). For a lending market that accepts tokenised NVDA or gold as collateral, that means new borrowing pauses automatically while the market is shut and the token price and oracle disagree, then reopens on its own once they agree again. Repaying and adding collateral stay open the whole time. The detection side is RWA Watch, the protection side is StableGuard; joining them is the next build.
+
+On 26 Nov 2026 Chainlink launched Chainlink 24/7, weekend and holiday pricing for tokenised assets, which confirms the problem is real. Many markets still run on 24/5 feeds (Robinhood Chain's stock feeds, for example, can hold their last price over weekends), and where weekend prices do exist, an independent check of them against where the tokens actually trade is still worth having. RWA Watch is built to do both.
 
 ---
 

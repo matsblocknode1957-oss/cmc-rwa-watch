@@ -16,6 +16,23 @@ async function fetchAll(url, headers) {
   return rows;
 }
 
+function whoWasRight(tO, oO, tC, oC) {
+  tO = Number(tO); oO = Number(oO); tC = Number(tC); oC = Number(oC);
+  if (!tO || !oO || !tC || !oC) return null;
+  const dir = tO > oO ? 1 : -1;
+  const oracleMove = Math.max(0, dir * (oC - oO));
+  const tokenMove  = Math.max(0, dir * (tO - tC));
+  const total = oracleMove + tokenMove;
+  if (total < 1e-6) return { verdict: 'Met in the middle', share: 0.5 };
+  const share = Math.min(1, Math.max(0, oracleMove / total));
+  return {
+    verdict: share >= 0.66 ? 'Tokens (oracle caught up)'
+           : share <= 0.34 ? 'Oracle (tokens came back)'
+           : 'Met in the middle',
+    share: Math.round(share * 1000) / 1000,
+  };
+}
+
 function buildSeriesFromRows(rows) {
   const byTime = new Map();
   for (const r of rows) {
@@ -90,6 +107,11 @@ export const handler = async () => {
           chainlink_age_at_close_min: a.chainlink_updated_at
             ? Math.round((new Date(a.created_at) - new Date(a.chainlink_updated_at)) / 60000) : null,
           duration_min: Math.round((new Date(a.created_at) - new Date(op.created_at)) / 60000),
+          open_token_median:    op.token_median    != null ? Number(op.token_median)    : null,
+          open_chainlink_price: op.chainlink_price != null ? Number(op.chainlink_price) : null,
+          close_token_median:   a.token_median     != null ? Number(a.token_median)     : null,
+          close_chainlink_price: a.chainlink_price != null ? Number(a.chainlink_price)  : null,
+          who_was_right: whoWasRight(op.token_median, op.chainlink_price, a.token_median, a.chainlink_price),
         });
         delete openByAsset[a.asset];
       }

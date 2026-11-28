@@ -40,6 +40,21 @@
     return `${days[d.getUTCDay()]} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
   }
 
+  function fmtDateShort(isoStr) {
+    if (!isoStr) return '—';
+    const d = new Date(isoStr);
+    const days   = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return `${days[d.getUTCDay()]} ${d.getUTCDate()} ${months[d.getUTCMonth()]}`;
+  }
+
+  function fmtDuration(minutes) {
+    if (minutes == null) return '—';
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+    return h > 0 ? `${h}h ${m}m` : `${m}m`;
+  }
+
   function gapInfo(gap) {
     if (gap == null) return { text: '—', cls: 'gap-ok' };
     const sign = gap >= 0 ? '+' : '';
@@ -56,10 +71,26 @@
     return `${Math.round(ms / 60000)}m`;
   }
 
-  // ── Annotation plugin ──────────────────────────────────────────────────────
-  // Draws shaded regions and dashed vertical lines on a chart.
-  // Options: { points: [...], items: [{ type, fromISO/atISO, toISO, label }] }
+  // Returns "Tokens (oracle caught up)" | "Oracle (tokens came back)" | "Met in the middle" | null
+  function whoWasRight(openEvt, closeEvt) {
+    if (!openEvt || !closeEvt) return null;
+    const tO = Number(openEvt.token_median);
+    const oO = Number(openEvt.chainlink_price);
+    const tC = Number(closeEvt.token_median);
+    const oC = Number(closeEvt.chainlink_price);
+    if (!tO || !oO || !tC || !oC) return null;
+    const dir         = tO > oO ? 1 : -1;
+    const oracleMove  = Math.max(0, dir * (oC - oO));
+    const tokenMove   = Math.max(0, dir * (tO - tC));
+    const total       = oracleMove + tokenMove;
+    if (total < 1e-6) return 'Met in the middle';
+    const share = oracleMove / total;
+    return share >= 0.66 ? 'Tokens (oracle caught up)'
+         : share <= 0.34 ? 'Oracle (tokens came back)'
+         : 'Met in the middle';
+  }
 
+  // ── Annotation plugin ──────────────────────────────────────────────────────
   const rwaAnnotationsPlugin = {
     id: 'rwaAnnotations',
     afterDraw(chart) {
@@ -85,7 +116,6 @@
           const px1 = timeToPixel(item.fromISO);
           const px2 = timeToPixel(item.toISO);
           const cx  = (px1 + px2) / 2;
-          // Clipped fill
           ctx.save();
           ctx.beginPath();
           ctx.rect(chartArea.left, chartArea.top, chartArea.right - chartArea.left, chartArea.bottom - chartArea.top);
@@ -93,7 +123,6 @@
           ctx.fillStyle = 'rgba(235,104,52,0.11)';
           ctx.fillRect(px1, chartArea.top, px2 - px1, chartArea.bottom - chartArea.top);
           ctx.restore();
-          // Label (unclipped, anchored to top of chart area) — skipped when label is null
           if (item.label && cx > chartArea.left && cx < chartArea.right) {
             ctx.fillStyle = '#eb6834';
             ctx.font = '600 10px sans-serif';
@@ -104,7 +133,6 @@
         } else if (item.type === 'line') {
           const px = timeToPixel(item.atISO);
           if (px > chartArea.left && px < chartArea.right) {
-            // Clipped dashed line
             ctx.save();
             ctx.beginPath();
             ctx.rect(chartArea.left, chartArea.top, chartArea.right - chartArea.left, chartArea.bottom - chartArea.top);
@@ -117,7 +145,6 @@
             ctx.lineTo(px, chartArea.bottom);
             ctx.stroke();
             ctx.restore();
-            // Label — skipped when label is null
             if (!item.label) continue;
             ctx.fillStyle = '#c9d1d9';
             ctx.font = '10px sans-serif';
@@ -133,13 +160,10 @@
 
   Chart.register(rwaAnnotationsPlugin);
 
-  // Annotations for NVDA case study charts
   const CS_ANNOTATIONS = [
     { type: 'region', fromISO: '2026-11-23T13:46:00Z', toISO: '2026-11-23T14:02:00Z', label: 'News lands' },
     { type: 'line',   atISO:  '2026-11-23T14:30:00Z',                                  label: 'Opening bell' },
   ];
-
-  // Annotations for GOLD case study charts
   const CS_GOLD_ANNOTATIONS_OVERVIEW = [
     { type: 'region', fromISO: '2026-11-20T22:00:00Z', toISO: '2026-11-22T23:00:00Z', label: 'Market shut' },
   ];
@@ -249,13 +273,77 @@
     return `<span class="verdict-badge ${v.cls}" title="Oracle verdict">${v.label}</span>`;
   }
 
+  // ── Render scorecard ───────────────────────────────────────────────────────
+
+  function renderScorecard(data) {
+    const el = document.getElementById('scorecard');
+    if (!el) return;
+    const cases = data.live_cases ?? [];
+    const N = data.live_open_count ?? cases.length;
+    if (N === 0) { el.textContent = 'No live alerts yet.'; return; }
+
+    const gaps  = cases.map(c => Math.abs(c.open_gap_pct)).filter(g => g != null && Number.isFinite(g));
+    const ages  = cases.map(c => c.chainlink_age_at_open_min).filter(a => a != null && Number.isFinite(a));
+    const K     = cases.filter(c => c.who_was_right?.verdict === 'Tokens (oracle caught up)').length;
+    const Z     = cases.length;
+
+    const gapMin = gaps.length ? Math.min(...gaps).toFixed(2) : '?';
+    const gapMax = gaps.length ? Math.max(...gaps).toFixed(2) : '?';
+    const ageMinH = ages.length ? (Math.min(...ages) / 60).toFixed(1) : '?';
+    const ageMaxH = ages.length ? (Math.max(...ages) / 60).toFixed(1) : '?';
+    const ageStr  = ageMinH === ageMaxH ? `${ageMinH}h` : `${ageMinH}–${ageMaxH}h`;
+
+    el.textContent =
+      `Live since 23 Nov: ${N} alert${N !== 1 ? 's' : ''} · ` +
+      `gaps of ${gapMin}–${gapMax}% · ` +
+      `oracle ${ageStr} old at the time · ` +
+      `${Z} of ${N} closed by themselves · ` +
+      `in ${K} of ${N} the oracle moved to meet the tokens`;
+  }
+
+  // ── Render live cases list ─────────────────────────────────────────────────
+
+  function wwrHtml(verdict) {
+    if (!verdict) return '';
+    const cls = verdict === 'Tokens (oracle caught up)' ? 'wwr-tokens'
+              : verdict === 'Oracle (tokens came back)'  ? 'wwr-oracle'
+              : 'wwr-middle';
+    return `<span class="live-case-wwr ${cls}">${verdict}</span>`;
+  }
+
+  function renderLiveCases(liveCases) {
+    const listEl = document.getElementById('live-cases-list');
+    if (!listEl) return;
+    if (!liveCases.length) {
+      listEl.innerHTML = '<p class="casestudy-text">No live alerts closed yet.</p>';
+      return;
+    }
+    const sorted = [...liveCases].sort((a, b) => new Date(b.opened_at) - new Date(a.opened_at));
+    listEl.innerHTML = sorted.map(c => {
+      const dirStr  = c.open_gap_pct < 0
+        ? `${Math.abs(c.open_gap_pct).toFixed(2)}% below`
+        : `${Number(c.open_gap_pct).toFixed(2)}% above`;
+      const ageH    = c.chainlink_age_at_open_min != null
+        ? (c.chainlink_age_at_open_min / 60).toFixed(1) + 'h'
+        : '—';
+      const closeGap = c.close_gap_pct != null
+        ? `${c.close_gap_pct >= 0 ? '+' : ''}${c.close_gap_pct.toFixed(2)}%`
+        : '—';
+      return `<div class="live-case-item">
+        <span class="live-case-date">${fmtDateShort(c.opened_at)}</span>
+        <span class="live-case-asset">${c.asset}</span>
+        <span class="live-case-gap">${dirStr}</span>
+        <span class="live-case-meta">oracle ${ageH} old</span>
+        <span class="live-case-meta">closed ${fmtHHMM(c.closed_at)} (${fmtDuration(c.duration_min)}) at ${closeGap}</span>
+        ${wwrHtml(c.who_was_right?.verdict)}
+      </div>`;
+    }).join('');
+  }
+
   // ── Render cards ───────────────────────────────────────────────────────────
 
-  const ASSET_ORDER = ['SPY', 'NVDA', 'TSLA', 'GOLD', 'QQQ'];
+  const ASSET_ORDER  = ['SPY', 'NVDA', 'TSLA', 'GOLD', 'QQQ'];
   const EQUITY_ASSETS = new Set(['SPY', 'NVDA', 'TSLA']);
-
-  // verdicts populated asynchronously after cards render
-  const cardVerdicts = {};
 
   function renderCards(latest) {
     const section = document.getElementById('cards-section');
@@ -320,17 +408,47 @@
 
   // ── Render alert log ───────────────────────────────────────────────────────
 
+  function computeWhoWasRightMap(allAlerts) {
+    // Walk ascending to pair open → close correctly
+    const asc = [...allAlerts].sort((a, b) => a.created_at < b.created_at ? -1 : 1);
+    const openMap = {};
+    const result  = new Map();
+    for (const ev of asc) {
+      if (ev.alert_type !== 'divergence') continue;
+      const key = `${ev.asset}:divergence`;
+      if (ev.event === 'open') {
+        openMap[key] = ev;
+      } else if (ev.event === 'close' && openMap[key]) {
+        const verdict = whoWasRight(openMap[key], ev);
+        if (verdict) result.set(ev, verdict);
+        openMap[key] = null;
+      }
+    }
+    return result;
+  }
+
   function renderAlerts(allAlerts) {
     const tbody = document.getElementById('alerts-body');
     if (!allAlerts.length) {
-      tbody.innerHTML = '<tr><td colspan="8" class="loading-cell">No alerts yet.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="9" class="loading-cell">No alerts yet.</td></tr>';
       return;
     }
+    const wwrMap = computeWhoWasRightMap(allAlerts);
     tbody.innerHTML = allAlerts.map(a => {
       const gapStr = a.gap_pct != null
         ? `${Number(a.gap_pct) >= 0 ? '+' : ''}${Number(a.gap_pct).toFixed(2)}%`
         : '—';
       const sourceLabel = a.source === 'live' ? 'Live' : 'Backtest';
+      let wwrCell = '—';
+      if (a.event === 'close' && a.alert_type === 'divergence') {
+        const verdict = wwrMap.get(a);
+        if (verdict) {
+          const cls = verdict === 'Tokens (oracle caught up)' ? 'wwr-tokens'
+                    : verdict === 'Oracle (tokens came back)'  ? 'wwr-oracle'
+                    : 'wwr-middle';
+          wwrCell = `<span class="wwr-badge ${cls}">${verdict}</span>`;
+        }
+      }
       return `<tr>
         <td>${fmtShortUTC(a.created_at)}</td>
         <td><strong>${a.asset}</strong></td>
@@ -340,6 +458,7 @@
         <td>${gapStr}</td>
         <td>${clAge(a)}</td>
         <td><span class="badge badge-${a.source}">${sourceLabel}</span></td>
+        <td>${wwrCell}</td>
       </tr>`;
     }).join('');
   }
@@ -393,41 +512,26 @@
       liveCountEl.textContent = `Live alerts since 23 Nov: ${data.live_open_count}`;
     }
 
-    // Live case study
-    const liveCsSection = document.getElementById('live-cs-section');
+    // Scorecard
+    renderScorecard(data);
+
+    // Live case study — list all cases + keep 24 Nov chart
+    renderLiveCases(data.live_cases ?? []);
+
     const livePoints = data.casestudy_live_nvda ?? [];
-    const liveCase = (data.live_cases ?? []).find(p => p.asset === 'NVDA');
+    const liveCase   = (data.live_cases ?? []).find(p => p.asset === 'NVDA');
 
-    if (!liveCase || !livePoints.length) {
-      if (liveCsSection) liveCsSection.hidden = true;
+    if (!livePoints.length) {
+      const liveCsSection = document.getElementById('live-cs-section');
+      const chartWrap = liveCsSection?.querySelector('.chart-wrap--cs');
+      if (chartWrap) chartWrap.hidden = true;
     } else {
-      const openHHMM  = fmtHHMM(liveCase.opened_at);
-      const closeHHMM = fmtHHMM(liveCase.closed_at);
-      const rawGap    = liveCase.open_gap_pct;
-      const gapDir    = rawGap < 0
-        ? `${Math.abs(rawGap).toFixed(2)}% below`
-        : `${Number(rawGap).toFixed(2)}% above`;
-      const clAge     = liveCase.chainlink_age_at_open_min ?? '—';
-      const closeGap  = liveCase.close_gap_pct != null
-        ? `${liveCase.close_gap_pct >= 0 ? '+' : ''}${Number(liveCase.close_gap_pct).toFixed(2)}%`
-        : '—';
-
-      const textEl = document.getElementById('live-cs-text');
-      if (textEl) {
-        textEl.innerHTML =
-          `At <strong>${openHHMM} UTC</strong>, with the US market shut, tokenised Nvidia was trading ` +
-          `<strong>${gapDir}</strong> its Chainlink price, which had not updated for ` +
-          `<strong>${clAge} minutes</strong>. RWA Watch opened an alert. ` +
-          `The oracle's pre-market updates began closing the gap, and at the 14:30 opening bell ` +
-          `the oracle moved to meet the tokens. The alert closed itself at ` +
-          `<strong>${closeHHMM} UTC</strong> with the gap at <strong>${closeGap}</strong>. ` +
-          `Nobody touched it.`;
-      }
-
       const CS_LIVE_ANNOTATIONS = [
         { type: 'line', atISO: '2026-11-24T14:30:00Z', label: 'Opening bell' },
-        { type: 'line', atISO: liveCase.opened_at,     label: 'Alert open'   },
-        { type: 'line', atISO: liveCase.closed_at,     label: 'Alert close'  },
+        ...(liveCase ? [
+          { type: 'line', atISO: liveCase.opened_at, label: 'Alert open'  },
+          { type: 'line', atISO: liveCase.closed_at, label: 'Alert close' },
+        ] : []),
       ];
       makeChart(
         document.getElementById('cs-live-chart').getContext('2d'),
@@ -480,7 +584,7 @@
         `${fv('TSLA')} of TSLA and ${fv('SPY')} of SPY trading.`;
     }
 
-    // Case study — full weekend overview (band + line, no text labels — they'd overlap at the right edge)
+    // Case study — full weekend overview
     const csPoints = data.casestudy ?? [];
     makeChart(
       document.getElementById('cs-chart').getContext('2d'),
@@ -488,9 +592,9 @@
       { annotations: CS_ANNOTATIONS.map(a => ({ ...a, label: null })) }
     );
 
-    // Case study — Monday zoom 13:00–15:00 UTC
-    const zoomFrom = new Date('2026-11-23T13:00:00Z').getTime();
-    const zoomTo   = new Date('2026-11-23T15:00:00Z').getTime();
+    // Case study — Monday zoom
+    const zoomFrom   = new Date('2026-11-23T13:00:00Z').getTime();
+    const zoomTo     = new Date('2026-11-23T15:00:00Z').getTime();
     const zoomPoints = csPoints.filter(p => {
       const t = new Date(p.time).getTime();
       return t >= zoomFrom && t <= zoomTo;
@@ -501,7 +605,7 @@
       { annotations: CS_ANNOTATIONS }
     );
 
-    // Case study — GOLD overview (Fri 20 Nov 20:00 to Mon 23 Nov 02:00 UTC)
+    // Case study — GOLD overview
     const csGoldPoints = data.casestudy_gold ?? [];
     makeChart(
       document.getElementById('cs-gold-chart').getContext('2d'),
@@ -509,9 +613,9 @@
       { annotations: CS_GOLD_ANNOTATIONS_OVERVIEW.map(a => ({ ...a, label: null })) }
     );
 
-    // Case study — GOLD zoom Sun 22 Nov 20:00 to Mon 23 Nov 02:00 UTC
-    const goldZoomFrom = new Date('2026-11-22T20:00:00Z').getTime();
-    const goldZoomTo   = new Date('2026-11-23T02:00:00Z').getTime();
+    // Case study — GOLD zoom
+    const goldZoomFrom   = new Date('2026-11-22T20:00:00Z').getTime();
+    const goldZoomTo     = new Date('2026-11-23T02:00:00Z').getTime();
     const goldZoomPoints = csGoldPoints.filter(p => {
       const t = new Date(p.time).getTime();
       return t >= goldZoomFrom && t <= goldZoomTo;
