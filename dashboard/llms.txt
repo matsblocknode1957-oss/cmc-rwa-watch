@@ -3,7 +3,7 @@ RWA Watch — oracle health check for tokenised real-world assets
 
 What this service does
 ----------------------
-RWA Watch tracks six tokenised real-world assets (SPY, NVDA, AAPL, TSLA, GOLD, QQQ) every ~30 minutes.
+RWA Watch tracks six tokenised real-world assets (SPY, NVDA, AAPL, TSLA, GOLD, QQQ) every 15 minutes.
 It compares the volume-weighted median price of on-chain tokens against the Chainlink price feed on
 Arbitrum One, and raises alerts when the gap exceeds per-asset thresholds.
 
