@@ -5,7 +5,7 @@ Tokenised stocks and gold keep trading when their real markets are closed. The C
 **Live dashboard:** https://rwa-watch.netlify.app  
 **Oracle check API:** https://rwa-watch.netlify.app/api/check  
 **Live alerts on Telegram:** https://t.me/rwawatch_alerts  
-**Demo video:** https://youtu.be/ZanwKueQmp0  
+**Demo video:** https://youtu.be/CbF5Nlv76_k  
 Built by [FintechCheck](https://pegcheck.uk) · [@PegCheckApp](https://x.com/PegCheckApp)  
 Track: Real World Assets · [#BuildwithCMC](https://x.com/hashtag/BuildwithCMC)
 
@@ -19,7 +19,7 @@ If the real price moves while the oracle is frozen, the protocol is valuing coll
 
 ---
 
-## What we found (17–30 Nov 2026)
+## What we found (17 Nov – 1 Dec 2026)
 
 ### Caught live — 24 Nov, NVDA
 
@@ -32,6 +32,10 @@ At 07:47 UTC, with the US market shut, tokenised NVDA was trading 3.97% below a 
 ### Caught a third time — 27 Nov, NVDA (after Thanksgiving)
 
 At 02:46 UTC, after the US market had been shut all Thursday for Thanksgiving, tokenised NVDA was trading 3.15% above a Chainlink price that had not updated for 355 minutes. This time the oracle was the one that was too low. The alert closed itself at 13:18 UTC, before the open, once the oracle's pre-market update brought the gap down to 1.20%.
+
+### Caught a fifth time — 1 Dec, NVDA
+
+At 11:00 UTC, with the US market shut, tokenised NVDA traded 3.41% above a Chainlink price that had not updated for 13.4 hours. RWA Watch opened a live alert and posted it to Telegram. It closed itself at 13:16 UTC, 2h 16m later, with the gap at +1.44%. The oracle moved to meet the tokens.
 
 ### Caught a fourth time — 30 Nov, TSLA
 
@@ -167,6 +171,75 @@ CORS is open. Cache: 60 seconds. Full spec: [`/openapi.json`](https://rwa-watch.
 - **Mixed units for gold.** Some gold tokens are priced per gram, not per troy ounce. We detect and correct the discrepancy using the Chainlink reference price as a sanity check.
 - **Wrong parameter name.** The quotes endpoint requires `rwa_id`, not `id` — this cost us a failed first call.
 - **Rolling volume window.** `volume_24h` is always rolling, so measuring "volume while the market is shut" requires choosing the time window carefully. Token volume is CoinMarketCap's rolling 24-hour figure, so during a weekend or overnight it can include volume from the previous regular session. It is not a measure of liquidity inside the closed-market window.
+
+---
+
+## CMC API call (evidence)
+
+The collector issues one request per poll. From `collector.js`:
+
+```js
+const CMC_KEY = process.env.CMC_API_KEY;
+
+async function fetchCmc() {
+  const url = new URL('https://pro-api.coinmarketcap.com/v5/real-world-assets/quotes/latest');
+  url.searchParams.set('rwa_id', Object.values(ASSETS).map(a => a.rwa_id).join(','));
+  const r = await fetch(url.toString(), { headers: { 'X-CMC_PRO_API_KEY': CMC_KEY } });
+  if (!r.ok) {
+    const body = await r.text();
+    throw new Error(`CMC ${r.status}: ${body.slice(0, 300)}`);
+  }
+  return r.json();
+}
+```
+
+Trimmed real response (from `probe-output/08b-rwa-quotes-gold-nvda.json`, 17 Nov 2026 13:48 UTC):
+
+```json
+{
+  "data": {
+    "rwa_assets": [
+      {
+        "name": "Gold",
+        "symbol": "GOLD",
+        "rwa_id": 1,
+        "average_tokenized_price": 3829.7008378987057,
+        "tokenized_volume_24h": 237579578.19247985,
+        "tokens": [
+          {
+            "symbol": "PAXG",
+            "name": "PAX Gold",
+            "price": 3834.680065817812,
+            "crypto_id": 4705,
+            "issuer_name": "Paxos",
+            "market_cap": 1716139739.6998248,
+            "volume_24h": 70832289.93113959
+          },
+          {
+            "symbol": "XAUt",
+            "name": "Tether Gold",
+            "price": 3832.389021898476,
+            "crypto_id": 5176,
+            "issuer_name": "Tether Holdings",
+            "market_cap": 2872082641.464461,
+            "volume_24h": 166477763.8882068
+          },
+          {
+            "symbol": "XAUM",
+            "name": "Matrixdock Gold",
+            "price": 3846.735350200762,
+            "crypto_id": 34212,
+            "issuer_name": "Matrixdock",
+            "market_cap": 66778993.27431691,
+            "volume_24h": 509119.73656354897
+          }
+        ]
+      },
+      { "...": "5 more assets (NVDA, AAPL, TSLA, SPY, QQQ) follow the same shape" }
+    ]
+  }
+}
+```
 
 ---
 
