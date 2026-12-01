@@ -19,7 +19,7 @@ If the real price moves while the oracle is frozen, the protocol is valuing coll
 
 ---
 
-## What we found (17–27 Nov 2026)
+## What we found (17–30 Nov 2026)
 
 ### Caught live — 24 Nov, NVDA
 
@@ -32,6 +32,10 @@ At 07:47 UTC, with the US market shut, tokenised NVDA was trading 3.97% below a 
 ### Caught a third time — 27 Nov, NVDA (after Thanksgiving)
 
 At 02:46 UTC, after the US market had been shut all Thursday for Thanksgiving, tokenised NVDA was trading 3.15% above a Chainlink price that had not updated for 355 minutes. This time the oracle was the one that was too low. The alert closed itself at 13:18 UTC, before the open, once the oracle's pre-market update brought the gap down to 1.20%.
+
+### Caught a fourth time — 30 Nov, TSLA
+
+With the US market shut, tokenised TSLA was trading 3.50% above a Chainlink price that had not updated for 1,128 minutes (18.8 hours). RWA Watch opened a live alert. It closed itself 43 minutes later with the gap at +1.39%. The oracle moved to meet the tokens.
 
 ### 23 Nov — NVDA: tokens moved first, the oracle caught up at the bell
 
@@ -214,6 +218,12 @@ The Netlify dashboard deploys automatically on push to `main`. Set `SUPABASE_URL
 ## Security note
 
 The anon key can insert rows — this is a prototype where the collector and the public dashboard share one key. In production, writes would use a service-role key (never exposed to the browser) and the public would receive read-only access.
+
+---
+
+## Acknowledgements
+
+Thanks to Manoj Kumar Desai (MconnectDAO Web3 Research) for a preliminary methodology review (30 Nov 2026), which led to the timezone-aware NYSE calendar and the rolling-volume labelling.
 
 ---
 
