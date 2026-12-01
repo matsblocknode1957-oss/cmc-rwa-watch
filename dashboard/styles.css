@@ -91,7 +91,7 @@ h2 {
 /* ── Asset cards ──────────────────────────────────────────────────────────── */
 .cards-section {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 0.75rem;
 }
 
@@ -101,6 +101,14 @@ h2 {
 @media (max-width: 480px) {
   .cards-section { grid-template-columns: repeat(2, 1fr); }
 }
+
+.coverage-line {
+  margin-top: 0.75rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.coverage-line strong { color: var(--text); }
 
 .card {
   background: var(--card);

@@ -345,25 +345,21 @@
   const ASSET_ORDER  = ['SPY', 'NVDA', 'AAPL', 'TSLA', 'GOLD', 'QQQ'];
   const EQUITY_ASSETS = new Set(['SPY', 'NVDA', 'AAPL', 'TSLA']);
 
-  function renderCards(latest) {
+  function renderCards(latest, verdictMap) {
     const section = document.getElementById('cards-section');
     section.innerHTML = '';
     for (const asset of ASSET_ORDER) {
       const d = latest[asset];
       if (!d) continue;
+      if (verdictMap[asset]?.verdict === 'NO_ORACLE') continue;
       const { text: gapText, cls: gapCls } = gapInfo(d.gap);
       const peerSpreadStr = d.peerSpread != null ? `Spread ${fmt(d.peerSpread, 2)}%` : '';
 
-      let clHtml;
-      if (asset === 'QQQ') {
-        clHtml = '<div class="card-no-feed">No Chainlink feed on Arbitrum. Peer spread only.</div>';
-      } else {
-        const ageStr = d.clAgeMin != null ? ` · ${d.clAgeMin}m ago` : '';
-        const closedHtml = !d.market_open && EQUITY_ASSETS.has(asset)
-          ? '<div class="card-cl-closed">Market closed: oracle updates slowly, gaps are expected to grow.</div>'
-          : '';
-        clHtml = `<div class="card-cl">CL $${fmt(d.clPrice)}${ageStr}${closedHtml}</div>`;
-      }
+      const ageStr = d.clAgeMin != null ? ` · ${d.clAgeMin}m ago` : '';
+      const closedHtml = !d.market_open && EQUITY_ASSETS.has(asset)
+        ? '<div class="card-cl-closed">Market closed: oracle updates slowly, gaps are expected to grow.</div>'
+        : '';
+      const clHtml = `<div class="card-cl">CL $${fmt(d.clPrice)}${ageStr}${closedHtml}</div>`;
 
       const card = document.createElement('div');
       card.className = 'card';
@@ -382,28 +378,27 @@
           ${peerSpreadStr ? `<span>${peerSpreadStr}</span>` : ''}
           ${fmtVol(d.volume24h) ? `<span>rolling 24h vol: ${fmtVol(d.volume24h)}</span>` : ''}
         </div>
-        <div class="card-verdict" id="verdict-${asset}"><span class="verdict-loading">Checking oracle…</span></div>
+        <div class="card-verdict" id="verdict-${asset}">${verdictBadge(verdictMap[asset]?.verdict)}</div>
       `;
       section.appendChild(card);
     }
   }
 
-  async function loadVerdicts() {
-    try {
-      const r = await fetch('/api/check');
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const results = await r.json();
-      if (!Array.isArray(results)) return;
-      for (const item of results) {
-        const el = document.getElementById(`verdict-${item.asset}`);
-        if (el) el.innerHTML = verdictBadge(item.verdict);
-      }
-    } catch {
-      for (const asset of ASSET_ORDER) {
-        const el = document.getElementById(`verdict-${asset}`);
-        if (el) el.innerHTML = '';
-      }
-    }
+  function renderCoverageLine(latest, verdictMap) {
+    const el = document.getElementById('coverage-line');
+    if (!el) return;
+    const noOracleAssets = ASSET_ORDER.filter(a => verdictMap[a]?.verdict === 'NO_ORACLE');
+    if (!noOracleAssets.length) { el.hidden = true; return; }
+    const parts = noOracleAssets.map(a => {
+      const d = latest[a];
+      const price = d?.tokenMedian != null ? ` $${fmt(d.tokenMedian)}` : '';
+      return `<strong>${a}</strong>${price}`;
+    });
+    const plural = noOracleAssets.length > 1;
+    el.innerHTML =
+      `Also tracked, no Chainlink feed on Arbitrum yet: ${parts.join(', ')} — ` +
+      `token price${plural ? 's' : ''} shown, not checked against an oracle.`;
+    el.hidden = false;
   }
 
   // ── Render alert log ───────────────────────────────────────────────────────
@@ -489,12 +484,21 @@
   let mainChart = null;
 
   async function init() {
-    let data;
+    let data, verdictMap = {};
     try {
-      const r = await fetch('/api/data');
-      if (!r.ok) throw new Error(`HTTP ${r.status} ${r.statusText}`);
-      data = await r.json();
+      const [dataRes, checkRes] = await Promise.all([
+        fetch('/api/data'),
+        fetch('/api/check'),
+      ]);
+      if (!dataRes.ok) throw new Error(`HTTP ${dataRes.status} ${dataRes.statusText}`);
+      data = await dataRes.json();
       if (data.error) throw new Error(data.error);
+      if (checkRes.ok) {
+        const checkResults = await checkRes.json();
+        if (Array.isArray(checkResults)) {
+          for (const item of checkResults) verdictMap[item.asset] = item;
+        }
+      }
     } catch (err) {
       const banner = document.getElementById('error-banner');
       banner.textContent = `Failed to load data: ${err.message}. Please try refreshing.`;
@@ -536,8 +540,8 @@
     }
 
     // Cards
-    renderCards(data.latest);
-    loadVerdicts();
+    renderCards(data.latest, verdictMap);
+    renderCoverageLine(data.latest, verdictMap);
 
     // Asset picker + main chart
     const picker = document.getElementById('asset-picker');
