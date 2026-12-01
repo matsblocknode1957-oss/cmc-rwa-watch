@@ -145,7 +145,7 @@
             "properties": {
               "median_price":    { "type": ["number", "null"], "description": "Volume-weighted median of valid token prices (USD)." },
               "tokens_used":     { "type": "integer" },
-              "volume_24h_usd":  { "type": ["number", "null"], "description": "Sum of 24h volume for included tokens." },
+              "volume_24h_usd":  { "type": ["number", "null"], "description": "Sum of rolling 24-hour volume for included tokens (CoinMarketCap rolling window, not session volume)." },
               "excluded_count":  { "type": "integer", "description": "Tokens excluded from the median (stale, no volume, unit mismatch)." }
             }
           },

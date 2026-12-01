@@ -84,7 +84,7 @@ Railway cron (every 15 min)
 
 **Price calculation:** volume-weighted median across all tokens for the asset. Tokens are excluded if they are Hyperliquid perpetuals, have a price frozen for 8 consecutive polls, or have zero volume. Per-gram gold tokens are converted to troy ounces (×31.1035) before comparison.
 
-**Market hours:** NYSE calendar for equities — open 14:30–21:00 UTC (18:00 UTC on early-close days). Gold: open Sun 23:00 – Fri 22:00 UTC with a daily break 22:00–23:00 UTC.
+**Market hours:** NYSE calendar for equities — regular session 9:30 AM–4:00 PM ET (1:00 PM ET on early-close days). DST-aware: uses America/New_York via the Intl API, so summer (EDT) and winter (EST) are handled correctly. Gold: open Sun 23:00 – Fri 22:00 UTC with a daily break 22:00–23:00 UTC.
 
 **Alert thresholds** (trigger / clear, `lib/thresholds.js`):
 
@@ -162,7 +162,7 @@ CORS is open. Cache: 60 seconds. Full spec: [`/openapi.json`](https://rwa-watch.
 - **Non-tradable rows.** Hyperliquid perpetuals sit at frozen, stale prices (the TSLA and QQQ ones at roughly half the spot price) with zero volume. "NA (Derivatives)" rows show a sensible-looking price but zero volume. Both look like tokens but are not tradable spot prices, so both are excluded.
 - **Mixed units for gold.** Some gold tokens are priced per gram, not per troy ounce. We detect and correct the discrepancy using the Chainlink reference price as a sanity check.
 - **Wrong parameter name.** The quotes endpoint requires `rwa_id`, not `id` — this cost us a failed first call.
-- **Rolling volume window.** `volume_24h` is always rolling, so measuring "volume while the market is shut" requires choosing the time window carefully.
+- **Rolling volume window.** `volume_24h` is always rolling, so measuring "volume while the market is shut" requires choosing the time window carefully. Token volume is CoinMarketCap's rolling 24-hour figure, so during a weekend or overnight it can include volume from the previous regular session. It is not a measure of liquidity inside the closed-market window.
 
 ---
 

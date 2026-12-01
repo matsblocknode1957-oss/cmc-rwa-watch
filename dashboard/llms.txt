@@ -46,6 +46,8 @@ Recommended agent workflow
 3. The gap_pct field gives the raw divergence (token median vs Chainlink, positive = tokens above).
 4. alert_open: true means a divergence alert is currently open in the database.
 5. data_as_of is the ISO timestamp of our latest poll; oracle.updated_at is the last Chainlink update.
+6. tokens.volume_24h_usd is CoinMarketCap's rolling 24-hour figure, not session volume. During a weekend
+   or overnight it can include volume from the previous regular session.
 
 Example call
 ------------
@@ -61,7 +63,7 @@ Example response (truncated)
     "oracle": { "source": "Chainlink", "network": "Arbitrum One",
                 "feed_address": "0x4881A4418b5F2460B21d6F08CD5aA0678a7f262F",
                 "price": 143.52, "age_minutes": 12 },
-    "tokens": { "median_price": 143.22, "tokens_used": 4, "volume_24h_usd": 2341800 },
+    "tokens": { "median_price": 143.22, "tokens_used": 4, "volume_24h_usd": 2341800 },  // rolling 24h
     "gap_pct": -0.2091,
     "alert_open": false,
     "data_as_of": "2026-11-24T12:47:38.142+00:00"

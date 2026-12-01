@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { ethers } from 'ethers';
 import { createClient } from '@supabase/supabase-js';
 import { processAlerts } from './alerts.js';
+import { isNYSEOpen } from './lib/nyse-calendar.js';
 
 // ── Environment ───────────────────────────────────────────────────────────────
 const CMC_KEY  = process.env.CMC_API_KEY;
@@ -70,26 +71,7 @@ async function fetchCmc() {
 // ── Market calendar ───────────────────────────────────────────────────────────
 const isWeekend = () => { const d = new Date().getUTCDay(); return d === 0 || d === 6; };
 
-// NYSE full-close holidays.  UTC dates (YYYY-MM-DD).  Add future years as needed.
-const FULL_CLOSE = new Set([
-  '2026-11-26', // Thanksgiving Thursday
-  '2026-12-25', // Christmas Day
-  '2027-01-01', // New Year's Day
-]);
-// Early-close days (1:00 PM ET).  UTC equivalents assume EST (UTC-5, Nov–Mar).
-const EARLY_CLOSE = new Set([
-  '2026-11-27', // Day after Thanksgiving — closes 1:00 PM ET = 18:00 UTC
-]);
-
-function isNYSEOpen() {
-  if (isWeekend()) return false;
-  const now     = new Date();
-  const dateStr = now.toISOString().slice(0, 10);
-  if (FULL_CLOSE.has(dateStr)) return false;
-  const mins     = now.getUTCHours() * 60 + now.getUTCMinutes();
-  const closeUTC = EARLY_CLOSE.has(dateStr) ? 1080 : 1260; // 18:00 or 21:00 UTC
-  return mins >= 870 && mins < closeUTC; // open from 14:30 UTC (9:30 AM ET, EST)
-}
+// isNYSEOpen() is imported from lib/nyse-calendar.js — DST-aware, America/New_York.
 
 // Gold: open Sun 23:00 UTC – Fri 22:00 UTC, daily break 22:00–23:00 UTC.
 function isGoldOpen() {

@@ -342,8 +342,8 @@
 
   // ── Render cards ───────────────────────────────────────────────────────────
 
-  const ASSET_ORDER  = ['SPY', 'NVDA', 'TSLA', 'GOLD', 'QQQ'];
-  const EQUITY_ASSETS = new Set(['SPY', 'NVDA', 'TSLA']);
+  const ASSET_ORDER  = ['SPY', 'NVDA', 'AAPL', 'TSLA', 'GOLD', 'QQQ'];
+  const EQUITY_ASSETS = new Set(['SPY', 'NVDA', 'AAPL', 'TSLA']);
 
   function renderCards(latest) {
     const section = document.getElementById('cards-section');
@@ -380,7 +380,7 @@
         <div class="card-meta">
           <span>${d.tokensUsed} token${d.tokensUsed !== 1 ? 's' : ''}</span>
           ${peerSpreadStr ? `<span>${peerSpreadStr}</span>` : ''}
-          ${fmtVol(d.volume24h) ? `<span>24h vol: ${fmtVol(d.volume24h)}</span>` : ''}
+          ${fmtVol(d.volume24h) ? `<span>rolling 24h vol: ${fmtVol(d.volume24h)}</span>` : ''}
         </div>
         <div class="card-verdict" id="verdict-${asset}"><span class="verdict-loading">Checking oracle…</span></div>
       `;
